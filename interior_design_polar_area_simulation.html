@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Interior Design – Polar Area Simulation</title>
+<style>
+  :root { --ink:#203047; --muted:#617087; --accent:#2868a8; --paper:#f5f7fb; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Arial, sans-serif; color:var(--ink); background:var(--paper); }
+  header { padding:25px 6%; color:white; background:linear-gradient(120deg,#183b5b,#397e9c); }
+  header h1 { margin:0 0 8px; font-size:clamp(23px,4vw,34px); }
+  header p { margin:0; opacity:.92; line-height:1.5; }
+  main { max-width:1100px; margin:22px auto; padding:0 16px 35px; }
+  .intro,.panel,.controls { background:white; border:1px solid #e1e7ef; border-radius:15px; padding:18px; box-shadow:0 5px 18px #24364b0b; }
+  .intro { margin-bottom:16px; line-height:1.6; }
+  .layout { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(260px,1fr); gap:16px; align-items:start; }
+  h2 { margin:0 0 12px; font-size:19px; }
+  canvas { display:block; width:100%; height:auto; background:#fbfcff; border:1px solid #e7edf4; border-radius:10px; }
+  .controls { margin-top:16px; }
+  .control { margin:13px 0 18px; }
+  label { display:flex; justify-content:space-between; gap:12px; font-weight:600; margin-bottom:8px; }
+  input[type=range] { width:100%; accent-color:var(--accent); }
+  select { width:100%; padding:10px; border:1px solid #cbd5e1; border-radius:8px; background:white; font-size:15px; }
+  .result { background:#eef6fc; border-left:4px solid var(--accent); border-radius:8px; padding:13px; margin-top:14px; line-height:1.7; }
+  .formula { font-family:Georgia,serif; font-size:18px; padding:12px; background:#f7f9fc; border-radius:8px; text-align:center; margin:10px 0; }
+  .note { color:var(--muted); font-size:13px; line-height:1.5; }
+  .steps { padding-left:20px; line-height:1.7; }
+  button { border:0; border-radius:8px; padding:10px 14px; background:var(--accent); color:white; font-weight:600; cursor:pointer; }
+  button:hover { filter:brightness(.92); }
+  @media(max-width:760px) { .layout { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Interactive Simulation: Interior Design Using Polar Coordinates</h1>
+  <p>Explore how mathematics helps estimate the floor area of a circular or curved room.</p>
+</header>
+<main>
+  <section class="intro">
+    <strong>Interior design application:</strong> Designers need the floor area to plan tiles, carpets and furniture.
+    When a room has a circular or curved boundary, polar coordinates can describe its shape and help calculate its area.
+    Change the settings below and watch the floor plan update.
+  </section>
+
+  <div class="layout">
+    <section class="panel">
+      <h2>Room floor plan</h2>
+      <canvas id="plan" width="620" height="470" aria-label="Interactive polar room floor plan"></canvas>
+      <p class="note">The shaded region represents the room floor. The dotted rings are scale guides; the red line shows the selected angle.</p>
+    </section>
+    <section class="panel">
+      <h2>Area calculation</h2>
+      <div class="formula">Area = ½ ∫ r² dθ</div>
+      <p id="equation">For a circular room, r = a.</p>
+      <div class="result">
+        <div><strong>Estimated floor area</strong></div>
+        <div style="font-size:27px;font-weight:700" id="area">—</div>
+        <div id="coverage">—</div>
+      </div>
+      <h2 style="margin-top:20px">Design use</h2>
+      <ul class="steps" id="designTips">
+        <li>Estimate flooring material.</li>
+        <li>Plan a rug or furniture layout.</li>
+        <li>Compare the effect of changing the room boundary.</li>
+      </ul>
+    </section>
+  </div>
+
+  <section class="controls">
+    <h2>Change the room design</h2>
+    <div class="control">
+      <label for="shape">Room boundary <span id="shapeName">Circular room</span></label>
+      <select id="shape">
+        <option value="circle">Circular room (r = a)</option>
+        <option value="cardioid">Curved feature room (r = a(1 + cos θ))</option>
+        <option value="lemniscate">Two-lobed decorative floor (r² = a² cos 2θ)</option>
+      </select>
+    </div>
+    <div class="control">
+      <label for="size">Scale a <span id="sizeValue">4.0 m</span></label>
+      <input id="size" type="range" min="1" max="8" step="0.5" value="4">
+    </div>
+    <div class="control">
+      <label for="angle">Angle range <span id="angleValue">360°</span></label>
+      <input id="angle" type="range" min="30" max="360" step="15" value="360">
+      <p class="note">For the cardioid and circular room, this shows a sector of the room. The lemniscate uses its two symmetric lobes when the full range is selected.</p>
+    </div>
+    <button id="reset">Reset simulation</button>
+  </section>
+  <section class="intro" style="margin-top:16px">
+    <strong>How to explain this simulation:</strong>
+    “In interior design, polar coordinates can be used to calculate the floor area of circular and curved rooms.
+    The radius describes the room boundary at each angle. By changing the radius and angle, we can see how the room shape
+    and its floor area change. This helps estimate tiles, carpets and other flooring materials.”
+  </section>
+</main>
+<script>
+const canvas = document.getElementById('plan');
+const ctx = canvas.getContext('2d');
+const shape = document.getElementById('shape');
+const size = document.getElementById('size');
+const angle = document.getElementById('angle');
+const sizeValue = document.getElementById('sizeValue');
+const angleValue = document.getElementById('angleValue');
+const areaText = document.getElementById('area');
+const equation = document.getElementById('equation');
+const coverage = document.getElementById('coverage');
+const shapeName = document.getElementById('shapeName');
+const tips = document.getElementById('designTips');
+const cx = canvas.width/2, cy = canvas.height/2, scale = 24;
+
+function radius(t,a,type) {
+  if(type==='circle') return a;
+  if(type==='cardioid') return a*(1+Math.cos(t));
+  const v = a*a*Math.cos(2*t);
+  return v >= 0 ? Math.sqrt(v) : NaN;
+}
+function integrate(a,type,maxAngle) {
+  const n=12000, start=0, end=maxAngle*Math.PI/180, dt=(end-start)/n;
+  let sum=0;
+  for(let i=0;i<n;i++) {
+    const t=start+(i+.5)*dt, r=radius(t,a,type);
+    if(Number.isFinite(r)) sum += .5*r*r*dt;
+  }
+  if(type==='lemniscate' && maxAngle===360) {
+    // Include the matching left lobe; the integral above covers the positive-r portions.
+    // The symmetric full two-lobed area is a².
+    return a*a;
+  }
+  return sum;
+}
+function draw() {
+  const a=+size.value, deg=+angle.value, type=shape.value;
+  sizeValue.textContent=a.toFixed(1)+' m';
+  angleValue.textContent=deg+'°';
+  const names={circle:'Circular room',cardioid:'Curved feature room',lemniscate:'Two-lobed decorative floor'};
+  shapeName.textContent=names[type];
+
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  // guide circles
+  ctx.save(); ctx.translate(cx,cy);
+  ctx.strokeStyle='#e1e8f0'; ctx.lineWidth=1;
+  for(let r=1;r<=10;r++) { ctx.beginPath(); ctx.arc(0,0,r*scale,0,Math.PI*2); ctx.stroke(); }
+  ctx.strokeStyle='#8b9aab'; ctx.setLineDash([5,5]);
+  ctx.beginPath(); ctx.moveTo(-280,0); ctx.lineTo(280,0); ctx.moveTo(0,-205); ctx.lineTo(0,205); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle='#536579'; ctx.font='13px Arial'; ctx.fillText('0°',245,-8); ctx.fillText('90°',8,-190);
+  ctx.restore();
+
+  function point(t,r) { return [cx+r*scale*Math.cos(t), cy-r*scale*Math.sin(t)]; }
+  ctx.beginPath();
+  let started=false;
+  const steps=1600;
+  for(let i=0;i<=steps;i++) {
+    const t=(deg*Math.PI/180)*i/steps, r=radius(t,a,type);
+    if(!Number.isFinite(r)) { started=false; continue; }
+    const [x,y]=point(t,r);
+    if(!started) { ctx.moveTo(x,y); started=true; } else ctx.lineTo(x,y);
+  }
+  if(type==='lemniscate' && deg===360) {
+    // Draw both lobes separately for the full lemniscate.
+    ctx.beginPath();
+    for(const [lo,hi] of [[-Math.PI/4,Math.PI/4],[3*Math.PI/4,5*Math.PI/4]]) {
+      for(let i=0;i<=500;i++) {
+        const t=lo+(hi-lo)*i/500, r=a*Math.sqrt(Math.max(0,Math.cos(2*t)));
+        const [x,y]=point(t,r);
+        if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+      }
+      ctx.closePath();
+    }
+  } else {
+    ctx.lineTo(cx,cy); ctx.closePath();
+  }
+  ctx.fillStyle='rgba(65,145,190,.30)'; ctx.fill();
+  ctx.strokeStyle='#2868a8'; ctx.lineWidth=3; ctx.stroke();
+
+  // selected radial boundary
+  const t=deg*Math.PI/180, r=radius(t,a,type);
+  if(Number.isFinite(r)) {
+    const [x,y]=point(t,r);
+    ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(x,y);
+    ctx.strokeStyle='#d44b52'; ctx.lineWidth=2.5; ctx.stroke();
+  }
+  ctx.beginPath(); ctx.arc(cx,cy,4,0,Math.PI*2); ctx.fillStyle='#203047'; ctx.fill();
+
+  const area=integrate(a,type,deg);
+  areaText.textContent=area.toFixed(2)+' m²';
+  const carpet=area*1.1;
+  coverage.textContent='Approx. flooring order with 10% extra: '+carpet.toFixed(2)+' m²';
+  if(type==='circle') {
+    equation.textContent='Circular room: r = a. Full area = πa². For the selected sector, area = ½a²θ (θ in radians).';
+    tips.innerHTML='<li>Estimate tiles or carpet for a circular room.</li><li>Arrange a round rug around the room centre.</li><li>Use the angle slider to estimate a sector or curved section.</li>';
+  } else if(type==='cardioid') {
+    equation.textContent='Curved boundary: r = a(1 + cos θ). Area is found using ½ ∫[a(1 + cos θ)]² dθ.';
+    tips.innerHTML='<li>Estimate flooring for a room with a curved feature wall.</li><li>Plan a custom-shaped rug.</li><li>Compare how a larger scale changes the floor area.</li>';
+  } else {
+    equation.textContent='Lemniscate boundary: r² = a² cos 2θ. Full two-lobed area = a².';
+    tips.innerHTML='<li>Explore a two-lobed decorative floor pattern.</li><li>Estimate material for a curved, symmetrical floor feature.</li><li>Use symmetry when planning matching furniture zones.</li>';
+  }
+}
+[shape,size,angle].forEach(el=>el.addEventListener('input',draw));
+document.getElementById('reset').addEventListener('click',()=>{shape.value='circle';size.value=4;angle.value=360;draw();});
+draw();
+</script>
+</body>
+</html>
